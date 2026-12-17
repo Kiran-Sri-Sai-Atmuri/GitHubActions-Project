@@ -72,8 +72,76 @@ jobs:
             SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
           run: |
            mvn --batch-mode org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
-           -Dsonar.projectKey=kiran-mega-backend
+           -Dsonar.projectKey=kiran-mega-backend \
            -Dsonar.qualitygate.wait=true
+        - name: Upload backend JAR
+          uses: actions/upload-artifact@v7
+          with:
+            name: backend-jar
+            path: kiran-3tier-mega-project/backend/target/user-management-api.jar
+            if-no-files-found: error
+    backend-image-buld-scan-job:
+      name: Build and Scan Backend Container Image
+      runs-on: ubuntu-26.04
+      needs: backend-job
+
+      steps:
+        - name: Checkout source code
+          uses: actions/checkout@v7
+
+        - name: Download backend JAR
+          uses: actions/download-artifact@v8
+          with:
+            name: backend-jar
+            path: kiran-3tier-mega-project/backend
+        
+        - name: Setup java
+          uses: actions/setup-java@v6
+          with:
+            distribution: temurin
+            java-version: '21'
+        
+        - name: Read application Version
+          id: app-version
+          working-directory: kiran-3tier-mega-project/backend
+          run: |
+            VERSION=$(mvn --batch-mode help:evaluate \
+              -Dexpression=project.version \
+              -q \
+              -DforceStdout)
+
+            echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+        - name: Generate Image Tag
+          id: image-tag
+          env:
+            APP_VERSION: ${{ steps.app-version.outputs.version }}
+          run: |
+            IMAGE_TAG="${APP_VERSION}-${GITHUB_SHA::7}"
+            echo "image_tag=$IMAGE_TAG" >> "$GITHUB_OUTPUT"
+
+        - name: Build backend conatiner image
+          uses: docker/build-push-action@v7
+          with:
+            context: kiran-3tier-mega-project/backend
+            file: kiran-3tier-mega-project/backend/Dockerfile
+            tags: kiran-mega-backend:${{ steps.image-tag.outputs.image_tag }}
+            load: true
+        - name: Verify backend container image
+          run: docker images kiran-mega-backend
+        - name: Scan backend container image with Trivy
+          uses: aquasecurity/trivy-action@v0.36.0
+          with:
+            scan-type: image
+            image-ref: kiran-mega-backend:${{ steps.image-tag.outputs.image_tag }}
+            severity: HIGH,CRITICAL
+            exit-code: '1'
+
+
+
+
+
+
+
     frontend-job:
       name: Frontend Build and Test
       runs-on: ubuntu-26.04
@@ -129,4 +197,10 @@ jobs:
               -Dsonar.exclusions=**/*.test.jsx,src/test-setup.js
               -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
               -Dsonar.qualitygate.wait=true
+        - name: Upload frontend JAR
+          uses: actions/upload-artifact@v7
+          with:
+            name: frontend-dist
+            path: kiran-3tier-mega-project/frontend/dist
+            if-no-files-found: error
 
