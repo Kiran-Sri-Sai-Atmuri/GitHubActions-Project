@@ -59,10 +59,10 @@ jobs:
         - name: Inspect backend build outputs
           run: |
             echo "=== Maven Build Outputs ==="
-            ls -lah targets/
+            ls -lah target/
 
             echo "=== Unit Test Report ==="
-            ls -lah targets/surefire-reports/
+            ls -lah target/surefire-reports/
 
             echo "=== Jacoco coverage Reports ==="
             ls -lah target/site/jacoco/
