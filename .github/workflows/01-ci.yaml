@@ -190,7 +190,7 @@ jobs:
           run: |
            ECR_REGISTRY="${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${{ vars.AWS_REGION }}.amazonaws.com" 
 
-           docker tag "kiran-mega-backend:${IMAGE_TAG} ${ECR_REGISTRY}/kiran-mega-backend:${IMAGE_TAG}"
+           docker tag "kiran-mega-backend:${IMAGE_TAG}" "${ECR_REGISTRY}/kiran-mega-backend:${IMAGE_TAG}"
         - name: Push image to ECR
           env:
             IMAGE_TAG: ${{ needs.backend-image-buld-scan-job.outputs.IMAGE_TAG }}
@@ -342,7 +342,7 @@ jobs:
 
         # Load the exact Docker image produced and scanned by the previous job.
         - name: Load frontend container image
-          run: docker load -i krian-mega-frontend.tar
+          run: docker load -i kiran-mega-frontend.tar
 
         # Verify that the expected image and tag are available.
         - name: Verify frontend container image
