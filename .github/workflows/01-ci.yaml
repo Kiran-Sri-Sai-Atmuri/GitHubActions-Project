@@ -29,5 +29,6 @@ jobs:
           with:
             scan-type: repo
             scan-ref: ${{ github.workspace }}
+            scanners: vuln,secret,misconfig,license
             severity: HIGH,CRITICAL
             exit-code: '1'
