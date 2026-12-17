@@ -1,5 +1,5 @@
 # Use a Java 21 runtime image based on Ubuntu 24.04 LTS.
-FROM eclipse-temurin:21-jre-noble
+FROM eclipse-temurin:21-jre-ubi10-minimal
 
 # Add metadata to identify and describe the container image.
 LABEL org.opencontainers.image.title="CWVJ User Management API" \

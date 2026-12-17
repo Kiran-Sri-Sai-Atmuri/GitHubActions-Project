@@ -219,7 +219,7 @@ jobs:
           uses: actions/download-artifact@v8
           with:
             name: frontend-dist
-            path: kiran-3tier-mega-project/frontend
+            path: kiran-3tier-mega-project/frontend/dist
         - name: Verify frontend build
           working-directory: kiran-3tier-mega-project/frontend
           run: ls -lah dist
