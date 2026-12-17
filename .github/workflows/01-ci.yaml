@@ -136,6 +136,8 @@ jobs:
             severity: HIGH,CRITICAL
             exit-code: '1'
             vuln-type: os,library
+            version: v0.77.0
+            cache: false
 
 
 
