@@ -165,7 +165,7 @@ jobs:
         - name: Download backend container image
           uses: actions/download-artifact@v8
           with:
-            name: kiran-mega-backend
+            name: backend-container-image
             path: .
         - name: Load Backend container image
           run: docker load -i kiran-mega-backend.tar
