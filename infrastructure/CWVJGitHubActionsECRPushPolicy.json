@@ -21,8 +21,8 @@
         "ecr:UploadLayerPart"
       ],
       "Resource": [
-        "arn:aws:ecr:ap-south-1:497613475050:repository/cwvj-mega-backend",
-        "arn:aws:ecr:ap-south-1:497613475050:repository/cwvj-mega-frontend"
+        "arn:aws:ecr:ap-south-1:169805602503:repository/kiran-mega-backend",
+        "arn:aws:ecr:ap-south-1:169805602503:repository/kiran-mega-frontend"
       ]
     }
   ]

@@ -84,6 +84,8 @@ jobs:
       name: Build and Scan Backend Container Image
       runs-on: ubuntu-26.04
       needs: backend-job
+      outputs:
+        IMAGE_TAG: ${{ steps.image-tag.outputs.image_tag }}
 
       steps:
         - name: Checkout source code
@@ -138,12 +140,65 @@ jobs:
             vuln-type: os,library
             version: v0.77.0
             cache: false
+        - name: Save backend container image
+          env:
+            IMAGE_TAG: ${{ steps.image-tag.outputs.image_tag }}
+          run: |
+            docker save -o kiran-mega-backend.tar "kiran-mega-backend:${IMAGE_TAG}"
+        - name: Upload backend container image
+          uses: actions/upload-artifact@v7
+          with:
+            name: backend-container-image
+            path: kiran-mega-backend.tar
+            if-no-files-found: error
+    backend-ecr-push-job:
+      name: Push Backend Image to Amazon ECR
+      runs-on: ubuntu-26.04
+      needs: 
+        backend-image-buld-scan-job
+      if: github.event_name == 'push'
 
+      permissions:
+        id-token: write
 
+      steps:
+        - name: Download backend container image
+          uses: actions/download-artifact@v8
+          with:
+            name: kiran-mega-backend
+            path: .
+        - name: Load Backend container image
+          run: docker load -i kiran-mega-backend.tar
 
+        - name: Verify backend container image
+          env:
+            IMAGE_TAG: ${{ needs.backend-image-buld-scan-job.outputs.IMAGE_TAG }}
+          run: docker image inspect "kiran-mega-backend:${IMAGE_TAG}"
 
+        - name: Configure AWS Credentials
+          uses: aws-actions/configure-aws-credentials@v6
+          with:
+            role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+            aws-region: ${{ vars.AWS_REGION }}
+        
+        - name: Login to amazon ECR
+          run: |
+           aws ecr get-login-password --region ${{ vars.AWS_REGION }} | docker login --username AWS --password-stdin ${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${{ vars.AWS_REGION }}.amazonaws.com
+        - name: Tag backend image for Amazon ECR
+          env:
+            IMAGE_TAG: ${{ needs.backend-image-buld-scan-job.outputs.IMAGE_TAG }}
+          run: |
+           ECR_REGISTRY="${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${{ vars.AWS_REGION }}.amazonaws.com" 
 
+           docker tag "kiran-mega-backend:${IMAGE_TAG} ${ECR_REGISTRY}/kiran-mega-backend:${IMAGE_TAG}"
+        - name: Push image to ECR
+          env:
+            IMAGE_TAG: ${{ needs.backend-image-buld-scan-job.outputs.IMAGE_TAG }}
+          run: |
+            ECR_REGISTRY="${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${{ vars.AWS_REGION }}.amazonaws.com" 
 
+            docker push \
+             "${ECR_REGISTRY}/kiran-mega-backend:${IMAGE_TAG}"
 
     frontend-job:
       name: Frontend Build and Test
@@ -210,7 +265,8 @@ jobs:
       name: Build and Scan Frontend Container Image
       runs-on: ubuntu-26.04
       needs: frontend-job
-      
+      outputs:
+        image_tag: ${{ steps.image-tag.outputs.image_tag }}
       steps:
         - name: Checkout source code
           uses: actions/checkout@v7
@@ -257,3 +313,75 @@ jobs:
             image-ref: kiran-mega-frontend:${{ steps.image-tag.outputs.image_tag }}
             severity: HIGH,CRITICAL
             exit-code: '1'
+        - name: Save frontend container image
+          env:
+            IMAGE_TAG: ${{ steps.image-tag.outputs.image_tag }}
+          run: |
+           docker save -o kiran-mega-frontend.tar "kiran-mega-frontend:${IMAGE_TAG}"
+
+        - name: Upload frontend container image
+          uses: actions/upload-artifact@v7
+          with:
+            name: frontend-container-image
+            path: kiran-mega-frontend.tar
+            if-no-files-found: error
+    frontend-ecr-push-job:
+      name: Push Frontend Image to Amazon ECR
+      runs-on: ubuntu-26.04
+      needs: frontend-image-build-scan-job
+      if: github.event_name == 'push'
+      permissions:
+        id-token: write
+
+      steps:
+        - name: Download frontend container image
+          uses: actions/download-artifact@v8
+          with:
+            name: frontend-container-image
+            path: .
+
+        # Load the exact Docker image produced and scanned by the previous job.
+        - name: Load frontend container image
+          run: docker load -i krian-mega-frontend.tar
+
+        # Verify that the expected image and tag are available.
+        - name: Verify frontend container image
+          run: docker images kiran-mega-frontend
+
+        # Authenticate to AWS using GitHub OIDC and the IAM role created earlier.
+        - name: Configure AWS credentials
+          uses: aws-actions/configure-aws-credentials@v6
+          with:
+            role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+            aws-region: ${{ vars.AWS_REGION }}
+
+        # Authenticate Docker with the Amazon ECR registry.
+        - name: Login to Amazon ECR
+          run: |
+            aws ecr get-login-password \
+              --region "${{ vars.AWS_REGION }}" \
+              | docker login \
+                  --username AWS \
+                  --password-stdin \
+                  "${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${{ vars.AWS_REGION }}.amazonaws.com"
+
+        # Tag the local image for the frontend ECR repository.
+        - name: Tag frontend image for Amazon ECR
+          env:
+            IMAGE_TAG: ${{ needs.frontend-image-build-scan-job.outputs.image_tag }}
+          run: |
+            ECR_REGISTRY="${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${{ vars.AWS_REGION }}.amazonaws.com"
+
+            docker tag \
+              "kiran-mega-frontend:${IMAGE_TAG}" \
+              "${ECR_REGISTRY}/kiran-mega-frontend:${IMAGE_TAG}"
+
+        # Push the exact image that was built and scanned earlier.
+        - name: Push frontend image to Amazon ECR
+          env:
+            IMAGE_TAG: ${{ needs.frontend-image-build-scan-job.outputs.image_tag }}
+          run: |
+            ECR_REGISTRY="${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${{ vars.AWS_REGION }}.amazonaws.com"
+
+            docker push \
+              "${ECR_REGISTRY}/kiran-mega-frontend:${IMAGE_TAG}"
